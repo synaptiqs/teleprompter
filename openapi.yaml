@@ -12,7 +12,10 @@ info:
     Free tier: script generation is free at 3 scripts/day per visitor, no
     account or key needed. Subscribers get unlimited generations.
     Paid tier (ClickPrompt Pro): saving scripts to a personal library is
-    $3.99/month, $29/year, or $59 lifetime via Lemon Squeezy, or free
+    priced by the active payment provider (see GET /api/pricing):
+    $4.99/month, $49.99/year, or $129 lifetime via Lemon Squeezy
+    (default), or $3.99/month, $29/year, or $59 lifetime when Stripe
+    checkout is on, or free
     for life with an access code. Buyers can also unlock with the license
     key from their purchase email. The interview, the full prompter, recording, and downloads stay
     free forever.
@@ -99,8 +102,9 @@ paths:
       operationId: startCheckout
       summary: Start a hosted checkout for script-saving unlock
       description: |
-        Creates a hosted checkout for the script-saving unlock (monthly
-        $3.99/mo, yearly $29/yr, or lifetime $59 one-time) and returns
+        Creates a hosted checkout for the script-saving unlock (prices
+        are those of the active payment provider; see GET /api/pricing)
+        and returns
         the checkout URL plus the opaque unlock token.
         The PAYMENT_PROVIDER worker var selects the path: lemonsqueezy
         (default) or stripe. The agent must keep the token: the verified
@@ -124,7 +128,7 @@ paths:
                   type: string
                   enum: [monthly, yearly, lifetime]
                   default: monthly
-                  description: Plan to check out ($3.99/mo, $29/yr, or $59 one-time).
+                  description: Plan to check out (monthly, yearly, or lifetime). Prices come from GET /api/pricing.
                 token:
                   type: string
                   description: Existing unlock token. Required for Lemon Squeezy storage add-on plans. On the Stripe path it only prefills a known email.
@@ -189,6 +193,37 @@ paths:
           description: Payload larger than 1 MB.
         '503':
           description: Webhook secret is not configured.
+
+  /api/pricing:
+    get:
+      operationId: getPricing
+      summary: Active checkout provider and display prices
+      description: |
+        Returns the active payment provider and the ClickPrompt Pro
+        display prices that provider charges. The paywall and legal
+        pages use this so they never show a price the active checkout
+        does not charge. When PAYMENT_PROVIDER is unset or is not
+        stripe, the amounts are the Lemon Squeezy prices
+        ($4.99/month, $49.99/year, $129 lifetime). When it is stripe,
+        the amounts are the Stripe catalog prices ($3.99/month,
+        $29/year, $59 lifetime, or STRIPE_PRICE_AMOUNT_* when set).
+      responses:
+        "200":
+          description: Active provider and plan prices in USD.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  provider:
+                    type: string
+                    enum: [lemonsqueezy, stripe]
+                  currency:
+                    type: string
+                    example: usd
+                  prices:
+                    type: object
+                    description: Display strings and cents for monthly, yearly, and lifetime.
 
   /api/me:
     get:

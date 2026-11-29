@@ -60,8 +60,13 @@ opaque identity tokens as the REST API. Full machine-readable spec:
 The interview and the full prompter (scroll, camera,
 recording) are free forever. Script generation is free at 3 scripts/day
 per visitor (subscribers get unlimited). Saving scripts to a personal
-library (ClickPrompt Pro) costs $3.99/month, $29/year, or $59
-lifetime, or is free for life with an access code. Buyers can also unlock
+library (ClickPrompt Pro) costs the price charged by the active
+payment provider: $4.99/month, $49.99/year, or $129 lifetime on Lemon
+Squeezy (the default), or $3.99/month, $29/year, or $59 lifetime when
+Stripe checkout is on. The paywall and legal pages load those amounts
+from `GET /api/pricing`. If that request fails, they keep the Lemon
+Squeezy prices already in the HTML. Saving is also free for life with
+an access code. Buyers can also unlock
 on any device with the Lemon Squeezy license key from their receipt email.
 A cancelled monthly/yearly plan keeps Pro until the paid period ends.
 
@@ -69,6 +74,7 @@ A cancelled monthly/yearly plan keeps Pro until the paid period ends.
   by default, or Stripe Checkout when `PAYMENT_PROVIDER=stripe`),
   `POST /api/webhook` (Lemon Squeezy events, X-Signature verified),
   `POST /api/stripe-webhook` (Stripe events, Stripe-Signature verified),
+  `GET /api/pricing` (active provider and display prices),
   `GET /api/me`, `POST /api/redeem` (access code or license key),
   `GET/POST/DELETE /api/scripts` (library CRUD, unlocked identities only).
 - Storage: Cloudflare KV namespace `clickprompt-data`. Access codes are
@@ -80,10 +86,10 @@ A cancelled monthly/yearly plan keeps Pro until the paid period ends.
 - Secrets the worker expects for the current Lemon Squeezy path:
   `LEMONSQUEEZY_API_KEY`, `LEMONSQUEEZY_WEBHOOK_SECRET`,
   `LEMONSQUEEZY_STORE_ID` = 485773 (Synaptiq HQ),
-  `LEMONSQUEEZY_VARIANT_ID` (Pro Monthly; the $3.99 price is set in
+  `LEMONSQUEEZY_VARIANT_ID` (Pro Monthly; the $4.99 price is set in
   Tyler's Lemon Squeezy dashboard, not in this code),
-  `LEMONSQUEEZY_VARIANT_ID_ANNUAL` (Pro Annual $29/year; `_YEARLY` also accepted),
-  `LEMONSQUEEZY_VARIANT_ID_LIFETIME` (Pro Lifetime $59), optional
+  `LEMONSQUEEZY_VARIANT_ID_ANNUAL` (Pro Annual $49.99/year; `_YEARLY` also accepted),
+  `LEMONSQUEEZY_VARIANT_ID_LIFETIME` (Pro Lifetime $129), optional
   `LEMONSQUEEZY_PRODUCT_ID` (license-key product check, default 1397885),
   `LEMONSQUEEZY_STORAGE_TIERS` (JSON map of storage add-on variant ID to
   GB), plus optional `EMAIL_API_KEY`/`EMAIL_FROM` for the cancellation

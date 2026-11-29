@@ -31,9 +31,12 @@
  *                               redeem_access_code, start_checkout,
  *                               list_scripts, save_script, delete_script.
  *
- * Paywalled: script SAVING (ClickPrompt Pro) is $3.99/month, $29/year,
- * or $59 lifetime via Lemon Squeezy (Synaptiq HQ store, product 1397885),
- * or free forever with an access code. Everything else stays free.
+ * Paywalled: script SAVING (ClickPrompt Pro) is priced by the active
+ * payment provider. Lemon Squeezy (default, Synaptiq HQ store, product
+ * 1397885) charges $4.99/month, $49.99/year, or $129 lifetime. Stripe
+ * Checkout (PAYMENT_PROVIDER=stripe) charges $3.99/month, $29/year, or
+ * $59 lifetime. Access codes unlock saving for free. Everything else
+ * stays free.
  * Stripe Checkout is also implemented, behind PAYMENT_PROVIDER, in TEST
  * mode only (see below). The live Worker stays on Lemon Squeezy until
  * Tyler flips the switch and deploys.
@@ -109,6 +112,9 @@
  *                               are accepted only when the secret key is
  *                               sk_live_ and STRIPE_ALLOW_LIVE is the
  *                               exact string "true".
+ *   GET  /api/pricing          -> { provider, currency, prices } for the
+ *                               active payment provider (public; used by
+ *                               the paywall and legal pages).
  *   GET  /api/me?token=...     -> { unlocked, via } where via is
  *                               "subscription" | "lifetime" | "code" | null.
  *   POST /api/redeem            { code } -> { unlocked, token, via }.
@@ -211,10 +217,10 @@
  *     flips this and deploys.
  *   LEMONSQUEEZY_API_KEY, LEMONSQUEEZY_WEBHOOK_SECRET,
  *   LEMONSQUEEZY_STORE_ID (Synaptiq HQ, 485773),
- *   LEMONSQUEEZY_VARIANT_ID (Pro Monthly; $3.99/month is set in Tyler's
+ *   LEMONSQUEEZY_VARIANT_ID (Pro Monthly; $4.99/month is set in Tyler's
  *     Lemon Squeezy dashboard, not in this code),
- *   LEMONSQUEEZY_VARIANT_ID_ANNUAL (Pro Annual $29/year; _YEARLY also accepted),
- *   LEMONSQUEEZY_VARIANT_ID_LIFETIME (Pro Lifetime $59 one-time),
+ *   LEMONSQUEEZY_VARIANT_ID_ANNUAL (Pro Annual $49.99/year; _YEARLY also accepted),
+ *   LEMONSQUEEZY_VARIANT_ID_LIFETIME (Pro Lifetime $129 one-time),
  *   LEMONSQUEEZY_PRODUCT_ID (optional; Pro product for license-key checks,
  *     defaults to 1397885),
  *   LEMONSQUEEZY_STORAGE_TIERS (JSON map variantId -> GB, e.g.
@@ -1470,6 +1476,89 @@ function expectedPlanAmountCents(env, plan) {
     if (isFinite(n) && n > 0) return n;
   }
   return null;
+}
+
+// Display and catalog cents. Lemon Squeezy amounts match main's copy
+// (the live store). Stripe amounts are the defaults the
+// STRIPE_PRICE_AMOUNT_* catalog check uses. One map per provider so
+// those numbers cannot drift apart.
+var LEMON_SQUEEZY_PRICE_CENTS = {
+  monthly: 499,
+  yearly: 4999,
+  lifetime: 12900,
+};
+var STRIPE_PRICE_CENTS = {
+  monthly: 399,
+  yearly: 2900,
+  lifetime: 5900,
+};
+
+// Whole dollars render without cents ($29, $129). Amounts with cents
+// keep two digits ($3.99, $49.99).
+function formatUsdFromCents(cents) {
+  var n = Number(cents);
+  if (!Number.isInteger(n) || n < 0) return "";
+  if (n % 100 === 0) return "$" + String(n / 100);
+  return "$" + (n / 100).toFixed(2);
+}
+
+function planPriceCents(env, plan) {
+  if (paymentProvider(env) === "stripe") {
+    var fromEnv = expectedPlanAmountCents(env, plan);
+    if (fromEnv != null && Number.isInteger(fromEnv) && fromEnv > 0) return fromEnv;
+    return STRIPE_PRICE_CENTS[plan] || 0;
+  }
+  return LEMON_SQUEEZY_PRICE_CENTS[plan] || 0;
+}
+
+// Public payload for GET /api/pricing and for MCP copy so every
+// surface uses the same numbers as the active checkout.
+function publicPricing(env) {
+  var monthly = formatUsdFromCents(planPriceCents(env, "monthly"));
+  var yearly = formatUsdFromCents(planPriceCents(env, "yearly"));
+  var lifetime = formatUsdFromCents(planPriceCents(env, "lifetime"));
+  return {
+    provider: paymentProvider(env),
+    currency: "usd",
+    prices: {
+      monthly: {
+        cents: planPriceCents(env, "monthly"),
+        usd: monthly,
+        perMo: monthly + "/mo",
+        perMonth: monthly + "/month",
+        button: "Continue - " + monthly + "/mo",
+      },
+      yearly: {
+        cents: planPriceCents(env, "yearly"),
+        usd: yearly,
+        perYr: yearly + "/yr",
+        perYear: yearly + "/year",
+        button: "Continue - " + yearly + "/yr",
+      },
+      lifetime: {
+        cents: planPriceCents(env, "lifetime"),
+        usd: lifetime,
+        oneTime: lifetime + " one-time",
+        button: "Continue - " + lifetime + " once",
+      },
+    },
+  };
+}
+
+function pricingSummary(env) {
+  var p = publicPricing(env).prices;
+  return p.monthly.perMonth + ", " + p.yearly.perYear + ", or " + p.lifetime.oneTime;
+}
+
+function handlePricing(request, env, cors) {
+  if (request.method !== "GET") {
+    return json({ error: "Method not allowed." }, 405, cors);
+  }
+  return json(
+    publicPricing(env),
+    200,
+    Object.assign({}, cors, { "Cache-Control": "public, max-age=60" })
+  );
 }
 
 // In addition to a matching price id, a grant requires currency usd
@@ -3660,11 +3749,10 @@ async function doGenerate(env, input, request) {
 
 // ---- paywall operations ----
 
-// Pricing (confirmed by Tyler, Nov 27, 2026): ClickPrompt Pro is
-// $3.99/month, $29/year, or $59 lifetime one-time. Lemon Squeezy variant
-// prices are set in Tyler's LS dashboard, not in this code. All three
-// are variants of product 1397885 in the Synaptiq HQ store; each plan's
-// variant ID comes from the env var in PLAN_VARIANT_ENV.
+// Lemon Squeezy variant IDs come from the env vars in PLAN_VARIANT_ENV.
+// The amounts charged on Lemon Squeezy ($4.99/month, $49.99/year, $129
+// lifetime) are set in Tyler's LS dashboard, not in those IDs. All three
+// are variants of product 1397885 in the Synaptiq HQ store.
 // Storage add-ons (existing subscribers only) raise the 100 GB base quota
 // to 250 GB / 500 GB / 1 TB.
 var PLAN_VARIANT_ENV = {
@@ -4772,21 +4860,25 @@ var MCP_PROTOCOL_VERSION = "2025-06-18";
 var MCP_SERVER_NAME = "clickprompt";
 var MCP_SERVER_VERSION = "1.0.0";
 
-var MCP_INSTRUCTIONS =
-  "ClickPrompt is a camera teleprompter for talking-head video. " +
-  "Use generate_script when the user wants a video script drafted from a " +
-  "short interview (their name, what they do, who the video is for, the one " +
-  "point it must land, target length). Script generation is free: 3 scripts " +
-  "per day per visitor, no account needed; subscribers get unlimited. " +
-  "Saving scripts to a personal library (ClickPrompt Pro) costs " +
-  "$3.99/month, $29/year, or $59 lifetime via Lemon Squeezy, or is " +
-  "free for life with an access code the user already owns. A buyer can " +
-  "also unlock with the license key from their purchase email. To unlock " +
-  "saving: call start_checkout and show " +
-  "the user the returned checkout URL, keep the returned token, then poll " +
-  "check_unlock_status with that token until unlocked. Or call " +
-  "redeem_access_code with the user's code or license key. Library tools (list_scripts, " +
-  "save_script, delete_script) require an unlocked identity token.";
+function mcpInstructions(env) {
+  return (
+    "ClickPrompt is a camera teleprompter for talking-head video. " +
+    "Use generate_script when the user wants a video script drafted from a " +
+    "short interview (their name, what they do, who the video is for, the one " +
+    "point it must land, target length). Script generation is free: 3 scripts " +
+    "per day per visitor, no account needed; subscribers get unlimited. " +
+    "Saving scripts to a personal library (ClickPrompt Pro) costs " +
+    pricingSummary(env) +
+    " at the active checkout, or is " +
+    "free for life with an access code the user already owns. A buyer can " +
+    "also unlock with the license key from their purchase email. To unlock " +
+    "saving: call start_checkout and show " +
+    "the user the returned checkout URL, keep the returned token, then poll " +
+    "check_unlock_status with that token until unlocked. Or call " +
+    "redeem_access_code with the user's code or license key. Library tools (list_scripts, " +
+    "save_script, delete_script) require an unlocked identity token."
+  );
+}
 
 var MCP_TOOLS = [
   {
@@ -4821,11 +4913,10 @@ var MCP_TOOLS = [
   {
     name: "start_checkout",
     description:
-      "Start a ClickPrompt Pro checkout ($3.99/month, $29/year, or $59 " +
-      "lifetime) to unlock script saving. Returns a hosted checkout URL to show the user plus an " +
+      "Start a ClickPrompt Pro checkout to unlock script saving. Returns a hosted checkout URL to show the user plus an " +
       "unlock token. Keep the token and poll check_unlock_status with " +
-      "it after the user pays. The user pays Lemon Squeezy (merchant " +
-      "of record) in their browser.",
+      "it after the user pays. The user pays at the hosted checkout " +
+      "in their browser.",
     inputSchema: {
       type: "object",
       properties: {
@@ -4838,7 +4929,7 @@ var MCP_TOOLS = [
           enum: ["monthly", "yearly", "lifetime"],
           default: "monthly",
           description:
-            "Plan to check out: monthly ($3.99/mo), yearly ($29/yr), or lifetime ($59 one-time).",
+            "Plan to check out: monthly, yearly, or lifetime. Prices are the active checkout prices from GET /api/pricing.",
         },
       },
     },
@@ -4973,6 +5064,40 @@ async function mcpCallTool(env, name, args, request) {
   }
 }
 
+function mcpTools(env) {
+  var p = publicPricing(env).prices;
+  var tools = MCP_TOOLS.map(function (tool) {
+    var copy = {};
+    Object.keys(tool).forEach(function (k) { copy[k] = tool[k]; });
+    if (tool.name === "start_checkout") {
+      copy.description =
+        "Start a ClickPrompt Pro checkout (" +
+        p.monthly.perMonth +
+        ", " +
+        p.yearly.perYear +
+        ", or " +
+        p.lifetime.oneTime +
+        ") to unlock script saving. Returns a hosted checkout URL to show the user plus an " +
+        "unlock token. Keep the token and poll check_unlock_status with " +
+        "it after the user pays. The user pays at the hosted checkout " +
+        "in their browser.";
+      copy.inputSchema = JSON.parse(JSON.stringify(tool.inputSchema));
+      if (copy.inputSchema.properties && copy.inputSchema.properties.plan) {
+        copy.inputSchema.properties.plan.description =
+          "Plan to check out: monthly (" +
+          p.monthly.perMo +
+          "), yearly (" +
+          p.yearly.perYr +
+          "), or lifetime (" +
+          p.lifetime.oneTime +
+          ").";
+      }
+    }
+    return copy;
+  });
+  return tools;
+}
+
 async function handleMcp(request, env, cors) {
   if (request.method !== "POST") {
     return json(
@@ -5008,7 +5133,7 @@ async function handleMcp(request, env, cors) {
           protocolVersion: MCP_PROTOCOL_VERSION,
           capabilities: { tools: {} },
           serverInfo: { name: MCP_SERVER_NAME, version: MCP_SERVER_VERSION },
-          instructions: MCP_INSTRUCTIONS,
+          instructions: mcpInstructions(env),
         }),
         200,
         cors
@@ -5018,7 +5143,7 @@ async function handleMcp(request, env, cors) {
       return json(mcpResult(id, {}), 200, cors);
 
     case "tools/list":
-      return json(mcpResult(id, { tools: MCP_TOOLS }), 200, cors);
+      return json(mcpResult(id, { tools: mcpTools(env) }), 200, cors);
 
     case "tools/call": {
       var toolName = params.name;
@@ -5073,6 +5198,9 @@ export {
   verifyStripeSignature,
   stripeReturnOrigin,
   planPriceId,
+  formatUsdFromCents,
+  planPriceCents,
+  publicPricing,
 };
 
 export default {
@@ -5109,6 +5237,9 @@ export default {
     }
     if (path === "/api/webhook" && request.method === "POST") {
       return handleWebhook(request, env, cors);
+    }
+    if (path === "/api/pricing") {
+      return handlePricing(request, env, cors);
     }
     if (path === "/api/me" && request.method === "GET") {
       return handleMe(request, env, cors);

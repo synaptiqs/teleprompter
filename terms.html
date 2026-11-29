@@ -30,7 +30,7 @@
 <body>
   <main class="legal-page">
     <h1>Terms of Service</h1>
-    <p class="legal-updated">Last updated: November 27, 2026</p>
+    <p class="legal-updated">Last updated: November 28, 2026</p>
     <p><strong>DRAFT for Tyler review.</strong> The payments section was updated to name Stripe as the payment processor when Stripe checkout is turned on. It is not live until you approve it.</p>
 
     <p>ClickPrompt (clickprompt.app) is operated by Lagniappe Ventures Ltd, a Nevada series limited liability company ("we",
@@ -45,17 +45,21 @@
     <h2>ClickPrompt Pro</h2>
     <p>ClickPrompt Pro adds unlimited script generations, saving scripts and
     voiceovers to your library, and 100 GB of storage. It comes in three
-    options:</p>
+    options. The amounts below are the prices charged at the active
+    checkout:</p>
     <ul>
-      <li><strong>Monthly: $3.99/month.</strong> Renews monthly until you
+      <li><strong>Monthly: <span data-plan-price="monthly" data-plan-price-style="perMonth">$4.99/month</span>.</strong> Renews monthly until you
       cancel.</li>
-      <li><strong>Yearly: $29/year.</strong> Renews yearly until you
+      <li><strong>Yearly: <span data-plan-price="yearly" data-plan-price-style="perYear">$49.99/year</span>.</strong> Renews yearly until you
       cancel.</li>
-      <li><strong>Lifetime: $59 one-time.</strong> Paid once, no renewal,
+      <li><strong>Lifetime: <span data-plan-price="lifetime" data-plan-price-style="oneTime">$129 one-time</span>.</strong> Paid once, no renewal,
       yours for the life of the service.</li>
     </ul>
     <p>Prices are in US dollars. Sales tax may apply where required. Where
-    offered, storage add-ons raise a subscriber's total storage up to 1 TB.</p>
+    offered, storage add-ons raise a subscriber's total storage up to 1 TB.
+    If this page cannot load the current checkout prices, it shows the
+    Lemon Squeezy amounts, which are the default until Stripe checkout
+    is turned on.</p>
 
     <h2>Payments and delivery</h2>
     <p>Orders are processed by the payment provider used at checkout. Today
@@ -151,5 +155,6 @@
     <span class="footer-sep">&middot;</span>
     <a href="/contact">Contact</a>
   </footer>
+  <script src="pricing.js?v=20261128a"></script>
 </body>
 </html>
