@@ -245,8 +245,9 @@
       var openPrompter = document.getElementById("openPrompter");
       var changeScript = document.getElementById("changeScript");
 
-      // ---- Paywall: script saving (Pro: $4.99/mo, $49.99/yr, $129 lifetime,
-      // an access code, or the Lemon Squeezy license key from the receipt) ----
+      // ---- Paywall: script saving (Pro prices come from GET /api/pricing
+      // so they match the active checkout; an access code, or the Lemon
+      // Squeezy license key from the receipt, also unlocks) ----
       // Everything else (interview, generation, prompter) stays free.
       var API_BASE = "https://teleprompter-script-api.synaptiqs.workers.dev";
       var TOKEN_KEY = "clickprompt_token";
@@ -318,9 +319,9 @@
       }
 
       async function refreshUnlock() {
-        // Returning from Lemon Squeezy checkout lands here with
-        // ?checkout=done. The unlock token was stored before redirecting;
-        // the webhook may take a few seconds, so poll briefly.
+        // Returning from hosted checkout lands here with ?checkout=done.
+        // The unlock token was stored before redirecting; the webhook may
+        // take a few seconds, so poll briefly.
         var params = new URLSearchParams(window.location.search);
         if (params.get("checkout") === "done") {
           params.delete("checkout");
@@ -390,18 +391,35 @@
         if (paywallDialog.open) paywallDialog.close();
       }
 
-      var PLAN_LABELS = {
-        monthly: "Continue — $4.99/mo",
-        yearly: "Continue — $49.99/yr",
-        lifetime: "Continue — $129 once"
-      };
+      // Button labels start as the Lemon Squeezy fallback written in
+      // the HTML. After /api/pricing loads, they follow the active
+      // provider so the button never promises a price the checkout
+      // will not charge.
+      function planLabels() {
+        var prices = window.CLICKPROMPT_PRICING && window.CLICKPROMPT_PRICING.prices;
+        if (prices && prices.monthly && prices.yearly && prices.lifetime) {
+          return {
+            monthly: prices.monthly.button,
+            yearly: prices.yearly.button,
+            lifetime: prices.lifetime.button
+          };
+        }
+        return {
+          monthly: subscribeButton.getAttribute("data-label-monthly"),
+          yearly: subscribeButton.getAttribute("data-label-yearly"),
+          lifetime: subscribeButton.getAttribute("data-label-lifetime")
+        };
+      }
       function selectedPlan() {
         var checked = document.querySelector('input[name="plan"]:checked');
         return checked ? checked.value : "monthly";
       }
       function refreshSubscribeButton() {
-        subscribeButton.innerHTML = PLAN_LABELS[selectedPlan()] || PLAN_LABELS.monthly;
+        var labels = planLabels();
+        var label = labels[selectedPlan()] || labels.monthly || subscribeButton.textContent;
+        if (label) subscribeButton.textContent = label;
       }
+      document.addEventListener("clickprompt:pricing", refreshSubscribeButton);
       async function startCheckout() {
         subscribeButton.disabled = true;
         paywallStatus.textContent = "Opening secure checkout…";

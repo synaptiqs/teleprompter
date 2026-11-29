@@ -30,7 +30,8 @@
 <body>
   <main class="legal-page">
     <h1>Terms of Service</h1>
-    <p class="legal-updated">Last updated: October 7, 2026</p>
+    <p class="legal-updated">Last updated: November 28, 2026</p>
+    <p><strong>DRAFT for Tyler review.</strong> The payments section was updated to name Stripe as the payment processor when Stripe checkout is turned on. It is not live until you approve it.</p>
 
     <p>ClickPrompt (clickprompt.app) is operated by Lagniappe Ventures Ltd, a Nevada series limited liability company ("we",
     "us"). By using ClickPrompt you agree to these terms.</p>
@@ -44,26 +45,34 @@
     <h2>ClickPrompt Pro</h2>
     <p>ClickPrompt Pro adds unlimited script generations, saving scripts and
     voiceovers to your library, and 100 GB of storage. It comes in three
-    options:</p>
+    options. The amounts below are the prices charged at the active
+    checkout:</p>
     <ul>
-      <li><strong>Monthly — $4.99/month.</strong> Renews monthly until you
+      <li><strong>Monthly: <span data-plan-price="monthly" data-plan-price-style="perMonth">$4.99/month</span>.</strong> Renews monthly until you
       cancel.</li>
-      <li><strong>Yearly — $49.99/year.</strong> Renews yearly until you
+      <li><strong>Yearly: <span data-plan-price="yearly" data-plan-price-style="perYear">$49.99/year</span>.</strong> Renews yearly until you
       cancel.</li>
-      <li><strong>Lifetime — $129 one-time.</strong> Paid once, no renewal,
+      <li><strong>Lifetime: <span data-plan-price="lifetime" data-plan-price-style="oneTime">$129 one-time</span>.</strong> Paid once, no renewal,
       yours for the life of the service.</li>
     </ul>
-    <p>Prices are in US dollars. Sales tax or VAT is added at checkout where
-    it applies. Where offered, storage add-ons raise a subscriber's total
-    storage up to 1 TB.</p>
+    <p>Prices are in US dollars. Sales tax may apply where required. Where
+    offered, storage add-ons raise a subscriber's total storage up to 1 TB.
+    If this page cannot load the current checkout prices, it shows the
+    Lemon Squeezy amounts, which are the default until Stripe checkout
+    is turned on.</p>
 
     <h2>Payments and delivery</h2>
-    <p>Orders are processed by <a href="https://www.lemonsqueezy.com" rel="noopener">Lemon Squeezy</a>, which acts as the merchant of record for
-    all ClickPrompt sales and handles payment, sales tax or VAT, invoices, and
-    refunds. Its <a href="https://www.lemonsqueezy.com/buyer-terms" rel="noopener">buyer terms</a>
-    also apply to your purchase, and the charge on your statement will come
-    from Lemon Squeezy. ClickPrompt Pro is digital only; nothing is shipped.
-    Your license key is emailed to you immediately after purchase.</p>
+    <p>Orders are processed by the payment provider used at checkout. Today
+    that is <a href="https://www.lemonsqueezy.com" rel="noopener">Lemon Squeezy</a>,
+    which acts as the merchant of record and handles payment, sales tax or VAT,
+    invoices, and refunds. Its <a href="https://www.lemonsqueezy.com/buyer-terms" rel="noopener">buyer terms</a>
+    also apply to that purchase, and the charge on your statement will come
+    from Lemon Squeezy. If Stripe checkout is turned on, <a href="https://stripe.com" rel="noopener">Stripe</a>
+    is the payment processor, Lagniappe Ventures Ltd is the seller, Stripe's
+    terms also apply to that purchase, and the charge on your statement will
+    come from Stripe (or the descriptor shown at checkout). ClickPrompt Pro is
+    digital only; nothing is shipped. After a Lemon Squeezy purchase, your
+    license key is emailed to you immediately.</p>
 
     <h2>Refunds</h2>
     <p>Every purchase — monthly, yearly, or lifetime — comes with a
@@ -79,9 +88,13 @@
 
     <h2>Cancellation and data deletion</h2>
     <p>You can cancel a monthly or yearly plan any time from the link in your
-    Lemon Squeezy emails or at
-    <a href="https://app.lemonsqueezy.com/my-orders" rel="noopener">Lemon Squeezy My Orders</a>;
-    cancellation stops future billing. Pro stays on until the end of the
+    receipt emails. For a Lemon Squeezy purchase, that is the link in the
+    email or
+    <a href="https://app.lemonsqueezy.com/my-orders" rel="noopener">Lemon Squeezy My Orders</a>.
+    For a Stripe purchase, email
+    <a href="mailto:info@lvltdllc.com">info@lvltdllc.com</a> and we will
+    cancel it for you.
+    Cancellation stops future billing. Pro stays on until the end of the
     period you already paid for. After you cancel:</p>
     <ul>
       <li><strong>When you cancel:</strong> we email you confirming the
@@ -142,5 +155,6 @@
     <span class="footer-sep">&middot;</span>
     <a href="/contact">Contact</a>
   </footer>
+  <script src="pricing.js?v=20261128a"></script>
 </body>
 </html>
